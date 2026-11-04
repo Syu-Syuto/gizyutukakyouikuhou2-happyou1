@@ -1,0 +1,36 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>木の構造を揺らして比べる</title><style>body{max-width:1050px;margin:40px auto;padding:0 20px;font:17px system-ui;color:#17353c;background:#f7faf9}h1{line-height:1.25}label{display:block;margin:12px 0}input{width:min(360px,65vw);vertical-align:middle}button{padding:8px 15px;margin:8px 8px 8px 0}section{background:white;padding:16px;margin:20px 0;border:1px solid #d1dedb}svg{display:block;width:100%;max-height:290px}small{display:block}@keyframes boardFall{to{transform:translate(5px,34px) rotate(7deg);opacity:.65}}.failed{transform-box:fill-box;transform-origin:center;animation:boardFall .55s ease-in forwards}@media(prefers-reduced-motion:reduce){.failed{animation-duration:.01s}}</style><h1>木の構造を揺らして比べる</h1><p><a href="#experiment3">実験３「箱物の組み方と荷重」へ移動</a></p><p>同じ横力を加えたとき、補強の有無で変形がどう変わるか観察しよう。</p><label>揺れの強さ <input id="force" type="range" min="0" max="100" value="50"> <output id="forceValue">50</output> / 100</label><label>揺れの速さ <input id="rate" type="range" min="0.4" max="3" value="1.2" step="0.1"> <output id="rateValue">1.2</output> Hz</label><button id="toggle">揺らす</button><button id="reset">リセット</button><section><h2>１　枠の斜め材</h2><svg id="frame" viewBox="0 0 700 185" role="img" aria-label="斜め材のない枠と斜め材のある枠の比較"></svg><p>どちらの枠が横に変形しやすい？ 揺れを速くするとどうなる？</p></section><section><h2>２　支柱と土台の接合</h2><svg id="joint" viewBox="0 0 700 185" role="img" aria-label="突き付け接合と補強材付き接合の比較"></svg><p>三角の補強材を加えると、支柱の傾き方はどう変わる？</p></section><section id="experiment3"><h2>３　箱物の組み方と荷重</h2><p>天板・側板・底板で作る箱を、縦勝ち・横勝ち・縦横ミックスの３案で比べます。</p><label>使う場面 <select id="direction"><option value="vertical">床置きで天板に物を載せる</option><option value="horizontal">壁掛けで箱の中に物を入れる</option></select></label><label>載せる物の重さ（相対値） <input id="cornerLoad" type="range" min="0" max="100" value="50"> <output id="cornerValue">50</output> / 100</label><svg id="lengthLab" viewBox="0 0 700 210" role="img" aria-label="箱物の３種類の組み方と荷重点"></svg><p id="comparison" aria-live="polite"></p><small>赤は重さの向き、青緑は板同士で受ける位置、橙は固定部を確認する位置です。荷重が80を超えると、固定部に荷重が集中しやすい案の板が外れます。80は説明用のしきい値で、実測した耐荷重ではありません。参考：<a href="https://sumica.eonet.jp/diy/kumikata-hakomono/">sumica「箱物家具の組み立て方」</a></small></section><small>質量・ばね・減衰で表した授業用の簡易モデルです。補強した案は剛性を高く設定しています。４つの図は同じ倍率で変形を拡大しています。材料の破壊や転倒は扱いません。</small><script>
+const by=id=>document.getElementById(id), q=[{x:0,v:0,k:32},{x:0,v:0,k:1100},{x:0,v:0,k:24},{x:0,v:0,k:900}];
+let running=false,t=0,last=0;
+for(const id of ['force','rate']) by(id).oninput=()=>by(id+'Value').textContent=by(id).value;
+by('toggle').onclick=()=>{running=!running;by('toggle').textContent=running?'一時停止':'揺らす'};
+by('reset').onclick=()=>{running=false;t=0;for(const s of q){s.x=0;s.v=0}by('toggle').textContent='揺らす';draw(0)};
+const line=(x,y,X,Y,c='#8b6540',w=10)=>'<line x1="'+x+'" y1="'+y+'" x2="'+X+'" y2="'+Y+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>';
+const caption=(x,s)=>'<text x="'+x+'" y="165" text-anchor="middle" font-size="19" fill="#17353c">'+s+'</text>';
+function arrow(x,f){if(Math.abs(f)<1)return '';const a=x+Math.max(-50,Math.min(50,f/3)),d=Math.sign(f);return line(x,18,a,18,'#b44232',4)+line(a,18,a-8*d,11,'#b44232',4)+line(a,18,a-8*d,25,'#b44232',4)}
+function frame(x,d,brace){return line(x,130,x+160,130)+line(x,130,x+d,42)+line(x+160,130,x+160+d,42)+line(x+d,42,x+160+d,42)+(brace?line(x,130,x+160+d,42,'#187b7e'):'')}
+function joint(x,d,brace){return line(x,130,x+160,130)+line(x+80,130,x+80+d,42)+line(x+80+d,42,x+150+d,42)+(brace?line(x+80+d*.38,97,x+122,130,'#187b7e'):'')}
+function drawLength(f){
+ const top=by("direction").value==="vertical", load=Math.min(1,Math.abs(f)/100);
+ by("lengthLab").innerHTML=['縦勝ち','横勝ち','縦横ミックス'].map((name,i)=>{
+ const x=32+i*233,y=59,w=165,h=103,t=14, cap=i!==0, inset=i!==1;
+ const rect=(a,b,w,h,c)=>'<rect x="'+a+'" y="'+b+'" width="'+w+'" height="'+h+'" fill="'+c+'" stroke="#59452f" stroke-width="1.3"/>';
+ const sideY=y+(cap?t:0),sideH=h-(cap?t:0)-(inset?0:t);
+ const fail=f>80&&(top?i===0:i===1);const falling=(svg,hit)=>hit?'<g class="failed">'+svg+'</g>':svg;const parts=rect(x,sideY,t,sideH,'#bc9467')+rect(x+w-t,sideY,t,sideH,'#bc9467')+falling(rect(x+(cap?0:t),y,w-(cap?0:2*t),t,'#dfbb8e'),fail&&top)+falling(rect(x+(inset?t:0),y+h-t,w-(inset?2*t:0),t,'#dfbb8e'),fail&&!top);
+ const yy=top?y:y+h-t, a=25+load*17, mid=x+w/2;
+ const arrow=load?line(mid,yy-a,mid,yy-3,'#b44232',4)+line(mid,yy-3,mid-6,yy-11,'#b44232',4)+line(mid,yy-3,mid+6,yy-11,'#b44232',4):'';
+ const bearing=top&&cap, color=bearing?'#187b7e':'#c16a22';
+ const marks=load?'<g opacity="'+(.25+.75*load)+'">'+(bearing?line(x+3,y+t,x+t-3,y+t,color,5)+line(x+w-t+3,y+t,x+w-3,y+t,color,5):[x+t,x+w-t].map(xx=>'<circle cx="'+xx+'" cy="'+(yy+7)+'" r="6" fill="'+color+'"/>').join(''))+'</g>':'';
+ const support=top?line(x-5,y+h+4,x+w+5,y+h+4,'#54686a',4):'';
+ return parts+support+arrow+marks+(fail?'<text x="'+mid+'" y="181" text-anchor="middle" font-size="14" fill="#b44232">固定部が外れた</text>':'')+'<text x="'+mid+'" y="199" text-anchor="middle" font-size="18" fill="#17353c">'+name+'</text>';
+ }).join("");
+}
+function updateDirection(){
+ const top=by("direction").value==="vertical";
+ by("comparison").textContent=top?"横勝ち・縦横ミックスでは、側板の上に天板が載り、重さを側板で受けます。縦勝ちでは、天板の重さを側板との固定部で受けます。":"壁掛けで底板に重さがかかる場合は、底板を側板の間に入れ、側面から固定できる縦勝ち・縦横ミックスが適しています。";
+ drawLength(+by("cornerLoad").value);
+}
+by("cornerLoad").oninput=()=>{by("cornerValue").textContent=by("cornerLoad").value;drawLength(+by("cornerLoad").value)};
+by("direction").onchange=updateDirection;updateDirection();
+function draw(f){const [a,b,c,d]=q.map(s=>s.x*13);by('frame').innerHTML=frame(95,a,false)+frame(445,b,true)+arrow(175,f)+arrow(525,f)+caption(175,'斜め材なし')+caption(525,'斜め材あり');by('joint').innerHTML=joint(95,c,false)+joint(445,d,true)+arrow(175,f)+arrow(525,f)+caption(175,'突き付け接合')+caption(525,'三角補強あり')}
+function tick(now){const dt=Math.min(.04,(now-last)/1000);last=now;if(running){let f=0;for(let i=0;i<8;i++){const h=dt/8;t+=h;f=+by('force').value*Math.sin(2*Math.PI*+by('rate').value*t);for(const s of q){s.v+=(f-4*s.v-s.k*s.x)*h;s.x+=s.v*h}}draw(f)}requestAnimationFrame(tick)}draw(0);requestAnimationFrame(tick);
+</script></html>
